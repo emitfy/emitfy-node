@@ -81,6 +81,28 @@ export type MdfeSettingsPatch = {
     number?: number;
 };
 
+/**
+ * Atualização pela API (`PUT` ou `PATCH /companies/{companyId}`). Campos cadastrais: legalName, tradeName, email, phone. O único `settings` aceito é `settings.nfe.layout.showEmitfyBrand` (boolean, padrão true). `false` oculta a marca Emitfy no rodapé do DANFE e da carta de correção. Não altera o XML da nota (infRespTec permanece). Outros settings fiscais neste endpoint retornam 422.
+ *
+ */
+export type CompanyApiUpdate = {
+    legalName?: string;
+    tradeName?: string;
+    email?: string;
+    phone?: string;
+    settings?: {
+        nfe: {
+            layout: {
+                /**
+                 * Exibe a marca Emitfy no rodapé do DANFE e da carta de correção. Padrão true.
+                 */
+                showEmitfyBrand: boolean;
+            };
+        };
+    };
+    [key: string]: unknown;
+};
+
 export type ErrorBody = {
     success: false;
     error: {
@@ -1879,10 +1901,8 @@ export type CompaniesGetResponses = {
     200: unknown;
 };
 
-export type CompaniesUpdateData = {
-    body?: {
-        [key: string]: unknown;
-    };
+export type CompaniesPatchData = {
+    body?: CompanyApiUpdate;
     path: {
         /**
          * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
@@ -1894,9 +1914,43 @@ export type CompaniesUpdateData = {
     url: '/companies/{companyId}';
 };
 
-export type CompaniesUpdateResponses = {
+export type CompaniesPatchErrors = {
+    /**
+     * Settings fiscais não suportados neste endpoint
+     */
+    422: unknown;
+};
+
+export type CompaniesPatchResponses = {
     /**
      * Empresa atualizada
+     */
+    200: unknown;
+};
+
+export type CompaniesUpdateData = {
+    body?: CompanyApiUpdate;
+    path: {
+        /**
+         * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
+         *
+         */
+        companyId: string;
+    };
+    query?: never;
+    url: '/companies/{companyId}';
+};
+
+export type CompaniesUpdateErrors = {
+    /**
+     * Settings fiscais não suportados neste endpoint
+     */
+    422: unknown;
+};
+
+export type CompaniesUpdateResponses = {
+    /**
+     * Empresa atualizada (GET passa a devolver settings.nfe.layout.showEmitfyBrand)
      */
     200: unknown;
 };
@@ -1943,7 +1997,19 @@ export type CompanyCertificateGetResponses = {
 
 export type CompanyCertificateUploadData = {
     body: {
-        [key: string]: unknown;
+        /**
+         * Arquivo do certificado A1 (`.pfx` ou `.p12`) em Base64. Não é multipart — o corpo é JSON.
+         *
+         */
+        b64File: string;
+        /**
+         * Nome do arquivo, com extensão `.pfx` ou `.p12`.
+         */
+        fileName: string;
+        /**
+         * Senha do certificado.
+         */
+        password: string;
     };
     path: {
         /**
@@ -3439,6 +3505,46 @@ export type NfeCorrectionsListResponses = {
     200: unknown;
 };
 
+export type NfeCorrectionPdfData = {
+    body?: never;
+    path: {
+        /**
+         * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
+         *
+         */
+        companyId: string;
+        id: string;
+        sequence: number;
+    };
+    query?: {
+        /**
+         * Se `1`, responde como anexo com o nome CCe-{chave}-{nSeq}.pdf
+         */
+        download?: '1';
+    };
+    url: '/companies/{companyId}/nfe/{id}/corrections/{sequence}/pdf';
+};
+
+export type NfeCorrectionPdfErrors = {
+    /**
+     * `INVOICE_TYPE_NOT_NFE`
+     */
+    400: unknown;
+    /**
+     * `INVOICE_NOT_FOUND`, `NFE_CORRECTION_NOT_FOUND` ou `NFE_CORRECTION_XML_NOT_FOUND`
+     */
+    404: unknown;
+};
+
+export type NfeCorrectionPdfResponses = {
+    /**
+     * PDF do DACCe (`Content-Disposition: attachment` quando download=1)
+     */
+    200: Blob | File;
+};
+
+export type NfeCorrectionPdfResponse = NfeCorrectionPdfResponses[keyof NfeCorrectionPdfResponses];
+
 export type NfeCorrectionXmlData = {
     body?: never;
     path: {
@@ -3450,7 +3556,12 @@ export type NfeCorrectionXmlData = {
         id: string;
         sequence: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Se `1`, responde como anexo com o nome CCe-{chave}-{nSeq}.xml
+         */
+        download?: '1';
+    };
     url: '/companies/{companyId}/nfe/{id}/corrections/{sequence}/xml';
 };
 
@@ -3463,7 +3574,7 @@ export type NfeCorrectionXmlErrors = {
 
 export type NfeCorrectionXmlResponses = {
     /**
-     * XML do evento
+     * XML do evento (`Content-Disposition: attachment`)
      */
     200: Blob | File;
 };
