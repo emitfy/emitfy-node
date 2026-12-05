@@ -514,6 +514,132 @@ export type TransportDetail = {
     carrier?: TransportCarrier;
 };
 
+export type InvoiceTaxLine = {
+    /**
+     * iss, pis, cofins, icms, icms_st, fcp, ipi, ibs_uf, ibs_mun, cbs, irrf, inss, pis_withheld, cofins_withheld, csll_withheld, pis_cofins_csll_withheld
+     */
+    code?: string;
+    label?: string;
+    base?: number | null;
+    /**
+     * Alíquota em %
+     */
+    rate?: number | null;
+    amount?: number;
+    /**
+     * Retido pelo tomador / destinatário
+     */
+    withheld?: boolean;
+};
+
+export type InvoiceTaxCalculation = {
+    status?: 'calculated' | 'incomplete';
+    type?: 'nfse' | 'nfe' | 'nfce';
+    errors?: Array<string>;
+    warnings?: Array<MeiLimitWarning>;
+    totals?: {
+        items?: number;
+        discount?: number;
+        shipping?: number;
+        other?: number;
+        deductions?: number;
+        invoice?: number;
+        withheld?: number;
+        net?: number;
+        approximateTaxes?: number | null;
+    };
+    taxes?: Array<InvoiceTaxLine>;
+    /**
+     * Só NF-e/NFC-e
+     */
+    items?: Array<{
+        number?: number;
+        code?: string;
+        description?: string;
+        ncm?: string | null;
+        cfop?: string | null;
+        amount?: number;
+        taxes?: Array<InvoiceTaxLine>;
+    }>;
+    /**
+     * Só NFS-e
+     */
+    nfse?: {
+        channel?: 'nacional' | 'municipal';
+        serviceCode?: string | null;
+        municipalityCode?: string | null;
+        issTaxation?: number | null;
+    };
+};
+
+export type MeiLimitWarning = {
+    code?: 'MEI_LIMIT';
+    level?: 'attention' | 'near' | 'exceeded' | 'exceeded_over_tolerance';
+    message?: string;
+    revenue?: number;
+    limit?: number;
+};
+
+export type MeiLimitStatus = {
+    applicable?: boolean;
+    year?: number;
+    kind?: 'general' | 'truck';
+    openedAt?: string | null;
+    limit?: {
+        year?: number;
+        kind?: 'general' | 'truck';
+        /**
+         * Limite do ano (proporcional no ano de abertura)
+         */
+        limit?: number;
+        annualLimit?: number;
+        monthlyLimit?: number;
+        /**
+         * Meses de atividade no ano
+         */
+        months?: number;
+        proportional?: boolean;
+    };
+    revenue?: {
+        total?: number;
+        emitfy?: {
+            amount?: number;
+            nfe?: number;
+            nfse?: number;
+            nfce?: number;
+            count?: number;
+        };
+        /**
+         * NFS-e emitidas fora da Emitfy (ADN)
+         */
+        external?: {
+            amount?: number;
+            count?: number;
+        };
+    };
+    status?: {
+        limit?: number;
+        revenue?: number;
+        remaining?: number;
+        usedRatio?: number;
+        /**
+         * Limite + 20%
+         */
+        toleranceLimit?: number;
+        excess?: number;
+        level?: 'ok' | 'attention' | 'near' | 'exceeded' | 'exceeded_over_tolerance';
+    };
+    projection?: {
+        yearEnd?: number | null;
+        level?: string | null;
+    };
+    months?: Array<{
+        month?: string;
+        amount?: number;
+    }>;
+    warning?: string | null;
+};
+
 /**
  * Resource público de invoice (GET detalhe/lista API e webhook data). Campos ausentes são omitidos (não null). Apenas um de document.nfse|nfe|nfce.
  *
@@ -5034,6 +5160,48 @@ export type InvoicesListResponses = {
 
 export type InvoicesListResponse = InvoicesListResponses[keyof InvoicesListResponses];
 
+export type InvoicesCalculateData = {
+    body: {
+        invoiceId: string;
+    } | {
+        type: 'nfse' | 'nfe' | 'nfce';
+        /**
+         * Dados comerciais no formato do painel (itens, cliente, nfse/nfe).
+         */
+        commercial: {
+            [key: string]: unknown;
+        };
+    };
+    path: {
+        /**
+         * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
+         *
+         */
+        companyId: string;
+    };
+    query?: never;
+    url: '/companies/{companyId}/invoices/calculate';
+};
+
+export type InvoicesCalculateErrors = {
+    /**
+     * `INVOICE_NOT_FOUND` (com `invoiceId`)
+     */
+    404: unknown;
+};
+
+export type InvoicesCalculateResponses = {
+    /**
+     * Cálculo prévio
+     */
+    200: {
+        success?: true;
+        data?: InvoiceTaxCalculation;
+    };
+};
+
+export type InvoicesCalculateResponse = InvoicesCalculateResponses[keyof InvoicesCalculateResponses];
+
 export type InvoicesGetData = {
     body?: never;
     path: {
@@ -5808,6 +5976,67 @@ export type ReceivedDocsSettingsUpdateData = {
 export type ReceivedDocsSettingsUpdateResponses = {
     /**
      * Configuração atualizada (mesmo formato do GET)
+     */
+    200: unknown;
+};
+
+export type MeiLimitGetData = {
+    body?: never;
+    path: {
+        /**
+         * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
+         *
+         */
+        companyId: string;
+    };
+    query?: {
+        year?: number;
+        /**
+         * Simulação do início da atividade (`AAAA-MM-DD`), sem gravar.
+         */
+        openedAt?: string;
+        /**
+         * Simulação; `truck` = MEI caminhoneiro.
+         */
+        kind?: 'general' | 'truck';
+    };
+    url: '/companies/{companyId}/mei-limit';
+};
+
+export type MeiLimitGetResponses = {
+    /**
+     * Situação do limite no ano
+     */
+    200: {
+        success?: true;
+        data?: MeiLimitStatus;
+    };
+};
+
+export type MeiLimitGetResponse = MeiLimitGetResponses[keyof MeiLimitGetResponses];
+
+export type MeiLimitUpdateData = {
+    body: {
+        /**
+         * Início da atividade; `null` apaga.
+         */
+        openedAt?: string | null;
+        kind?: 'general' | 'truck';
+    };
+    path: {
+        /**
+         * UUID da empresa na Emitfy (campo `id` de `GET /companies`). Não é o CNPJ — CNPJ no path retorna 400 `INVALID_COMPANY_ID`.
+         *
+         */
+        companyId: string;
+    };
+    query?: never;
+    url: '/companies/{companyId}/mei-limit';
+};
+
+export type MeiLimitUpdateResponses = {
+    /**
+     * Situação do limite já com os dados novos (mesmo formato do GET)
      */
     200: unknown;
 };
