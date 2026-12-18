@@ -1580,6 +1580,10 @@ export type NfseCreateRequest = {
      * Idempotência (o header `Idempotency-Key` tem prioridade)
      */
     externalId?: string;
+    /**
+     * `true` cria a NFS-e como rascunho (`status: pending`) sem transmitir à prefeitura/ambiente nacional. A equipe pode revisar/editar no painel ou emitir depois com `POST /v1/companies/{companyId}/invoices/{id}/emit`. Omitido ou `false`: emite na hora (padrão).
+     */
+    draft?: boolean;
     borrower: {
         /**
          * CPF ou CNPJ do tomador
@@ -2848,6 +2852,10 @@ export type NfeCreateData = {
         externalId?: string;
         operationNature?: string;
         /**
+         * `true` cria a NF-e como rascunho (`status: pending`) sem transmitir à SEFAZ. A equipe pode revisar/editar no painel ou emitir depois com `POST /v1/companies/{companyId}/invoices/{id}/emit`. Omitido ou `false`: emite na hora (padrão).
+         */
+        draft?: boolean;
+        /**
          * Alias legado de operationNature
          *
          * @deprecated
@@ -3931,6 +3939,10 @@ export type NfceCreateData = {
          */
         externalId?: string;
         issueMode?: 'normal' | 'offlineContingency';
+        /**
+         * `true` cria a NFC-e como rascunho (`status: pending`) sem transmitir à SEFAZ. A equipe pode revisar/editar no painel ou emitir depois com `POST /v1/companies/{companyId}/invoices/{id}/emit`. Omitido ou `false`: emite na hora (padrão). Não pode ser combinado com `issueMode: offlineContingency` (422).
+         */
+        draft?: boolean;
         contingency?: {
             startedAt: string;
             reason: string;
